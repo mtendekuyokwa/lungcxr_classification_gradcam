@@ -36,36 +36,45 @@
 
 #pagebreak()
 
+#figure(
+  image("images/overview.png"),
+
+  caption: [Overview of process detailing what happens at each stage, more descriptive images available],
+)
+
 = Data Description
 
-The data available are images in two formats. One is DICOM, the recommended format for medical images, while the other is in PNG. The images are chest X-rays.
+The data available are images. These images are in two formats. One is DICOM, the recommended format for medical images, and the other is in PNG. The images are chest X-rays.
 
-== Positive Images
+The data can be categorized as TB-positive and normal. 
 
-These were sourced from the NIH portal and are in the format of DICOM. These have an ID in the format of UUID and are double nested.
+== Positive TB Images
+
+These are chest x-ray images that have been taken and tested for TB already and the results were positive. These were sourced from the NIH portal and are in the format of DICOM. These have an ID in the format of UUID and are double nested.
 
 When downloaded, the files are in zip format and upon extraction the file structure looks like this:
 
 ```text
-650761c9-79fd-43e9-a50b-ffd4bcd14039                                              ← Patient ID (UUID)
-└── 1.2.826.0.1.3680043.2.1125.1.1987707188258529255253844547861857               ← Study Instance UID
-    └── 1.2.826.0.1.3680043.2.1125.1.84803483488010727226141612467471751          ← Series Instance UID
-        └── 1.2.826.0.1.3680043.2.1125.1.50634073513295032690663563825745853.dcm  ← SOP Instance UID (the actual file)
+650761c9-79fd-43e9-a50b-ffd4bcd14039                                              
+└── 1.2.826.0.1.3680043.2.1125.1.1987707188258529255253844547861857               
+    └── 1.2.826.0.1.3680043.2.1125.1.84803483488010727226141612467471751          
+        └── 1.2.826.0.1.3680043.2.1125.1.50634073513295032690663563825745853.dcm  
 ```
-
+Below is a description of each folder and file:
 #grid(
-  columns: (auto, 1fr),
+  columns: (auto, 4fr),
+  inset: 10pt,
   [*Patient ID (UUID)*:],
   [
-    This is a patient ID that has been anonymized already.
+    This is the folder at root. This is a patient ID that has been anonymized already.
   ],
   [*Study Instance UID*:],
   [
-    This is the key that is used directly in the NIH portal.
+    This is the folder inside the patient_id folder. This is the key that is used directly in the NIH portal database.
   ],
   [*Series Instance UID*:],
   [
-    These represent images that were grouped together under the same technical conditions during one study.
+    This is the folder inside the study instance.These represent images that were grouped together under the same technical conditions during one study.
   ],
   [*Service Object Pair (SOP UID)*:],
   [
@@ -75,53 +84,21 @@ When downloaded, the files are in zip format and upon extraction the file struct
 
 The DICOM images are $652 times 689$.
 
-== Clinical Metadata
+=== Clinical Metadata
 
-The images collected from NIH have metadata describing each patient. Out of the 6623 total images, 3500 were used for the positive class. The selected images were selected randomly from the set.
-
-Metadata columns with missing values:
-
-#table(
-  columns: (auto, auto),
-  [*Column*], [*Missing Count*],
-  [comorbidity], [1473],
-  [number_of_children], [1363],
-  [number_of_daily_contacts], [932],
-  [bmi], [657],
-  [series_uid], [0],
-  [pred_seg_file], [0],
-  [patient_id], [0],
-  [study_uid], [0],
-  [cxr_file], [0],
-  [sex], [0],
-  [age_of_onset], [0],
-  [condition_id], [0],
-  [dicom_path], [0],
-  [education], [0],
-  [case_definition], [0],
-  [diagnosis_code], [0],
-  [employment], [0],
-  [type_of_resistance], [0],
-  [country], [0],
-  [outcome], [0],
-  [imagingstudy_id], [0],
-  [imaging_date], [0],
-  [series_instance_content_url], [0],
-  [series_modality_cd], [0],
-  [cxr_outlier], [0],
-)
-
-We have 26 columns in the metadata. Four columns have significant missingness: comorbidity (1473), number_of_children (1363), number_of_daily_contacts (932), and bmi (657). The remaining 22 columns are fully populated.
+The images collected from NIH have metadata describing each patient. Out of the 6623 total images, 3500 were used for the positive class. The selected images were chosen randomly from the set.
+We have 26 columns in the metadata. Four columns have notable info:  number_of_children (1363), number_of_daily_contacts (932), and total bmi (657). 
 
 === Country Distribution
 
-Country distribution is important to note as different countries use different X-ray machines, different exposure settings, and different processing pipelines. For instance, Belarus and South Africa have different protocols on how they use the X-ray machines, and it is best to look at this.
+Country distribution is important to note as different countries use different X-ray machines.These machines are set to  different exposure settings, and different processing guidelines. For instance, Belarus and South Africa have different protocols on how they use the X-ray machines, and it is best to look at this.
 
 #figure(
   image("images/country_distribution.png", width: 80%),
   caption: [Country distribution of TB-positive samples],
 )
 
+Code snippet used:
 ```python
 country_counts = positive_sampled['country'].value_counts()
 country_counts.plot(kind='barh', figsize=(8,5), title='Country distribution')
@@ -135,7 +112,7 @@ print((country_counts / len(positive_sampled) * 100).round(2))
 Output:
 
 ```text
-country
+country         Percentage 
 Ukraine         33.97
 Georgia         20.60
 Kazakhstan      16.00
@@ -154,12 +131,13 @@ The images sampled lean more towards the European region than Africa. Ukraine (3
 
 === Resistance Type
 
-Drug-resistant and drug-sensitive TB present different radiological patterns on the chest X-ray. Drug-resistant cases show more damage to the lungs while drug-sensitive cases show less.
+Another insight that can be pulled from the metadata is resistance type. Drug-resistant and drug-sensitive TB present different radiological patterns on the chest X-ray. Drug-resistant cases show more damage to the lungs while drug-sensitive cases show less.
 
 In the positive sample we have 6 types of TB:
 
 #grid(
   columns: (auto, 1fr),
+  inset: 10pt,
   [*MDR non XDR*:],
   [
     Multidrug resistant but not extensively drug resistant. This means the TB cannot be cured by the first line of medicines like isoniazid and rifampicin.
@@ -191,38 +169,6 @@ In the positive sample we have 6 types of TB:
   caption: [Resistance type distribution],
 )
 
-```python
-resistance_counts = positive_sampled['type_of_resistance'].value_counts()
-print(resistance_counts)
-print((resistance_counts / len(positive_sampled) * 100).round(2))
-
-resistance_counts.plot(kind='bar', figsize=(7,4), title='Resistance type distribution')
-plt.ylabel('Count')
-plt.xticks(rotation=45, ha='right')
-plt.tight_layout()
-plt.show()
-```
-
-Output:
-
-```text
-type_of_resistance
-MDR non XDR    1560
-Sensitive      1020
-XDR             338
-Pre-XDR         284
-Mono DR         218
-Poly DR          80
-
-type_of_resistance
-MDR non XDR    44.57
-Sensitive      29.14
-XDR             9.66
-Pre-XDR         8.11
-Mono DR         6.23
-Poly DR         2.29
-```
-
 #table(
   columns: (auto, auto),
   [*type_of_resistance*], [*Representation (%)*],
@@ -236,7 +182,7 @@ Poly DR         2.29
 
 === CXR Outlier
 
-In the metadata provided, some cases have chest X-rays that do not fit the usual patterns. These have been flagged as outliers. These can also represent images that are on the extreme ends of the infection.
+In the metadata provided, some cases have chest X-rays that do not fit the usual patterns. These have been flagged as outliers by the NIH. These can also represent images that are on the extreme ends of the infection.
 
 The images have been classed as:
 
@@ -249,37 +195,13 @@ The images have been classed as:
   caption: [CXR quality flag distribution],
 )
 
-```python
-outlier_counts = positive_sampled['cxr_outlier'].value_counts()
-print(outlier_counts)
-print((outlier_counts / len(positive_sampled) * 100).round(2))
-
-outlier_counts.plot(kind='bar', figsize=(6,4), title='CXR quality flag distribution')
-plt.ylabel('Count')
-plt.tight_layout()
-plt.show()
-```
-
-Output:
-
-```text
-cxr_outlier
-normal     2724
-outlier     769
-error         7
-
-cxr_outlier
-normal     77.83
-outlier    21.97
-error       0.20
-```
-
 === Case Definitions and Outcome
 
 This shows the stage at which the disease is and what period the chest X-ray was taken. The case definitions include:
 
 #grid(
   columns: (auto, 1fr),
+  inset: 10pt,
   [*Relapse*:], [TB returned after being cured.],
   [*New*:], [First time the person has had TB.],
   [*Failure*:], [Previous TB treatment did not work.],
@@ -290,18 +212,6 @@ This shows the stage at which the disease is and what period the chest X-ray was
   image("images/case_definition_outcome.png", width: 90%),
   caption: [Case definition and outcome distributions],
 )
-
-```python
-fig, axes = plt.subplots(1, 2, figsize=(12,4))
-positive_sampled['case_definition'].value_counts().plot(
-    kind='bar', ax=axes[0], title='Case definition'
-)
-positive_sampled['outcome'].value_counts().plot(
-    kind='bar', ax=axes[1], title='Outcome'
-)
-plt.tight_layout()
-plt.show()
-```
 
 === Patient Duplication
 
@@ -362,7 +272,12 @@ This showed that some images were augmented because PNGs are lossless images whe
 #pagebreak()
 
 = Lung Segmentation
-
+#figure(
+  image(
+    "images/lungsegfixed.png"
+  ),
+  caption: "Lung segmentation pipeline as done by NIH team"
+)
 For segmentation we use the NIH lung CXR segmentation repository. The pipeline features 5 processes:
 
 1. Data preparation
@@ -456,7 +371,8 @@ if (epoch + 1) % val_interval == 0:
 
 == Evaluation
 
-The evaluation process computes various overlap and surface distance measures from the predicted binary masks by the segmentation model.
+The evaluation process computes overlap and surface distance measures from the predicted binary masks.  
+Below is the evaluation as done by the NIH
 
 #table(
   columns: (auto, auto, auto, auto, auto, auto),
@@ -466,8 +382,6 @@ The evaluation process computes various overlap and surface distance measures fr
 )
 
 The Dice score of 0.9445 (without augmentation) and 0.9395 (with augmentation) indicate strong segmentation performance. The mean surface distance improved significantly with augmentation (9.21 to 1.83).
-
-The NIH segmentation model predicts a binary mask covering *both lungs as a single region*. It does not distinguish left from right lung, nor does it detect individual lesions or cavities within the lung. The mask is a coarse anatomical segmentation — any pixel belonging to either lung is set to 1, and everything outside (chest wall, mediastinum, bones, diaphragm, background) is set to 0. This is a whole-lung detection task, not a fine-grained lesion segmentation.
 
 == Inference
 
@@ -483,14 +397,15 @@ On the cluster the repo was cloned and the weights were pulled. Using git-lfs, t
 2. `cxr_lung_segment_including_heart_224.pt` — segmentation mask that includes the heart region, trained at 224 $times$ 224
 3. `cxr_lung_segment_including_heart_512.pt` — same mask definition, trained at 512 $times$ 512
 
-The difference between including vs. excluding the heart is significant: when the heart is included in the mask, the classifier sees cardiac tissue alongside the lungs, which introduces anatomical noise that is irrelevant to TB detection. However, the *excluding heart* variant was only available at 224 resolution, which is too low for the downstream classifier (which operates at 512 $times$ 512). Upscaling a 224-resolution mask to 512 would introduce interpolation artifacts at the lung boundaries.
-
 The trial was run with `cxr_lung_segment_including_heart_512.pt` because it was the recommended variant at the native 512 resolution, avoiding the resolution mismatch. A 512 $times$ 512 *excluding heart* weight was not available in the released model set.
 
 #pagebreak()
 
 = Lung CXR Cluster Pipeline
-
+#figure(
+  image("images/lungseginference.png"),
+  caption: "running inference of segmentation on cluster"
+)
 On the cluster, inference was run on the TB-positive images and also on the negative PNG images.
 
 == Inputs
@@ -503,7 +418,7 @@ Considering that the TB images are in DICOM and have a resolution that differs f
 
 == Internal Process
 
-When running inference, no error is calculated because there is no single source of ground truth — error is calculated during training. During training, Dice and focal loss are used. The Dice component measures overlap between the ground truth mask and predicted mask.
+When running inference, no error is calculated because there is no single source of ground truth. Error is calculated during training. During training, Dice and focal loss are used. The Dice component measures overlap between the ground truth mask and predicted mask.
 
 The training involves looking for overlap in masking points made by humans and the masking points predicted by the model.
 
@@ -525,12 +440,16 @@ Classification is done in two forms:
 This builds two models. The goal is to see how much segmentation affects the accuracy of the model's inference.
 
 == Classification Without Segmentation
-
+#figure(
+  image(
+    "images/classificationw_outseg.png"
+  )
+)
 In this stage we look at the image as it is without any removal or extraction of parts. It involves looking at the whole image and the window focuses on the whole image.
 
 === Data
 
-The data for this stage are the images — both normal and TB-positive ones. The normal images are in PNG format but the TB-positive images are in DICOM, which meant there was a need to convert so that both images are in the same binary format. Both datasets are in grayscale already.
+The data for this stage are the images, both normal and TB-positive ones. The normal images are in PNG format but the TB-positive images are in DICOM, which meant there was a need to convert so that both images are in the same binary format. Both datasets are in grayscale already.
 
 During this process, to avoid the model being skewed toward one end, only 3500 images were converted and used for training. Hence, in total only 7000 images were involved in the training.
 
@@ -568,7 +487,7 @@ print(f"Converted {converted} TB images, {failed} failed, {skipped} already done
 
 === Data Preparation
 
-During this process we produce the `val_inputs.csv`, `test_input.csv`, and `train_inputs.csv`. First we remove the outlier-flagged images in the TB datasets, as these affect the model's generalization.
+During this process we produce the `val_inputs.csv`, `test_input.csv`, and `train_inputs.csv`, but first we remove the outlier-flagged images in the TB datasets, as these affect the model's generalization.
 
 ```python
 # Filter out outlier/error flagged images
@@ -659,6 +578,11 @@ The output is a CSV with the following columns:
 
 Classification with segmentation uses the same approach as without segmentation, but with the images masked to show only the lungs.
 
+#figure(
+  image(
+    "images/classificationw_seg.png"
+  )
+)
 === Data Preparation (Masking Images)
 
 The most important step is masking: we take the images and apply the segmentation mask so that the model only sees the lungs during training.
@@ -689,46 +613,16 @@ masked = img_arr.copy()
 masked[~mask_arr] = 0
 ```
 
-This "blacks out" the background of the image and only keeps the lungs. The result is saved as images.
+This "blacks out" the background of the image and only keeps the lungs. The result is saved an image
 
 === Training
 
-During training we simply run the same `train.py` as was used in classification without segmentation. The output is `train_classifier_segmented.pt`. The weights are saved in results.
+During training we simply run the same `train.py` as was used in classification without segmentation but the twist is that we point to the `classification_data_segmented` folder where only have masked images. The output is `train_classifier_segmented.pt`. The weights are saved in results.
 
 === Inferencing
 
 During inference with the segmented model, the confidence ranged from 0.9 to 1.0 for TB positives. We ran the inference with the same number of images as the non-segmented classifier. We only had 3 non-100% confident images.
 
-=== Alternative Combination Methods
-
-The pipeline above uses the simplest combination: binary masking (black out background, keep lungs). Several alternatives exist and were not explored in this replication:
-
-- *Confidence-weighted masking*: instead of a hard 0/1 mask, use the raw segmentation logits (continuous values between 0 and 1) as an alpha channel. This preserves soft boundaries and allows the classifier to learn how much to trust the mask edges.
-- *Multi-channel input*: feed the masked image as one channel and the raw image as a second channel, letting the classifier learn which regions matter.
-- *Segmentation as attention*: use the predicted mask as a spatial attention map inside the classifier network (via element-wise multiplication of feature maps), rather than pre-processing the input.
-- *Joint training*: train segmentation and classification together in a multi-task architecture, sharing the encoder backbone. The segmentation decoder guides the classifier's attention during training via a combined loss.
-
-These methods were out of scope but represent natural next steps for quantifying how much segmentation *can* improve classification when the two tasks are tightly coupled.
-
-=== Grading Segmentation Quality for Subset Routing
-
-The segmentation model produces a Dice score only during evaluation (when ground-truth masks exist). During inference on unlabeled data, no ground-truth mask is available, so the true segmentation quality is unknown. However, several proxies can be used to estimate it:
-
-- *Mask size / lung area*: a mask that covers an implausibly small or large fraction of the image likely indicates a failure. For example, normal lungs typically occupy 15–30% of a CXR. Masks outside this range can be flagged.
-- *Mask connectivity*: a valid lung mask should consist of 1–2 large connected components (left and right lung). Fragmented masks with many small islands suggest poor segmentation.
-- *Boundary smoothness*: irregular or implausibly jagged boundaries, measured by the contour perimeter-to-area ratio, can indicate failure.
-
-Using these heuristics, images could be graded into quality tiers:
-
-#table(
-  columns: (auto, auto, auto),
-  [*Grade*], [*Criteria*], [*Action*],
-  [Excellent], [Mask area 15–30%, 1–2 components, smooth boundary], [Pass to classifier with high weight],
-  [Good], [Mask slightly outside range or minor fragmentation], [Pass to classifier with moderate weight],
-  [Poor], [Mask clearly wrong (tiny area, many fragments)], [Fall back to unsegmented classifier],
-)
-
-This tiered routing was not implemented in this replication but offers a way to avoid degrading classification when segmentation fails — a risk that the current binary masking approach does not address.
 
 #pagebreak()
 
