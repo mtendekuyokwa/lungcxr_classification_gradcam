@@ -272,11 +272,25 @@ This showed that some images were augmented because PNGs are lossless images whe
 #pagebreak()
 
 = Lung Segmentation
+== Data
+=== Aggregation of image files
+This included an aggregation of images from IEE @cohen2020covid and  kaggle dataset @Kermany2018. These two datasets had annotations in the v7 labs dataset @v7labs. The annotations in the v7 labs repo have a file `original_filename` in its namespace and also in the json which was used in if figuring our the files to take what was the file for them. 
+=== Getting masks
+The masks available were in json but the lungcxr `lung-segmentation` pipeline expected the masks to be in `.niid.gz`. This is a Nift(Neuroimaging Informatics Technology Initiative) compressed format which allows a 3D masks for images. 
+
+To convert the `json` annotations made by v7 labs using darwin annotate into a format it demanded for json to be imported and creating an image with all 0s symbolizing the background and as the json annotations are being read it substitutes those point with 1s. 
+
+These are later saved as `.niid.gz`. In the `.niid.gz` we used the RAS(Right Anterior Superior) format
+To compare the outputs we also output them in png format.
+==== Output
+The output of this compilation produced two datasets; Nift_dataset/ and png_dataset. In the Nift_dataset/ we have `labels/` and `images`, these are in `.niid.gz` format. In png_dataset/ we had the same data in png formart. In the NIH repo, it was expected the images to be pngs and the masks to be `.niid.gz` hence the images from `png_dataset` were partnered up with masks from `Nift_dataset`. 
+
 #figure(
   image(
+    //TODO: work on this pipeline overview
     "images/lungsegfixed.png"
   ),
-  caption: "Lung segmentation pipeline as done by NIH team"
+  caption: "Lung segmentation pipeline as done in the cluster "
 )
 For segmentation we use the NIH lung CXR segmentation repository. The pipeline features 5 processes:
 
@@ -288,9 +302,10 @@ For segmentation we use the NIH lung CXR segmentation repository. The pipeline f
 
 == Data Preparation
 
-In this stage two activities are done. Firstly, the images are paired with their masks.
+This stage has `data_prep` and `generate_input_files`. 
+For data prepping, it means the code reads the covid annotation json filse and then finds the expected path for the png file from the dataset made and its matching Nift_dataset label. Files which had either the image or the mask missing were skipped. 16 images were skipped in our case and we had about 6504.  
 
-This is done by reading each image binary with SimpleITK. The PNG binary has values from 0 to 255 and the values are compared to produce 0 and 1. Every value that is 255 is 1 and everything else is 0.
+It also involves Mask scaling. This is done by reading each image binary with SimpleITK. The PNG binary has values from 0 to 255 and the values are compared to produce 0 and 1. Every value that is 255 is 1 and everything else is 0.
 
 ```python
 def scale_reference_mask(file):
@@ -298,37 +313,16 @@ def scale_reference_mask(file):
     sitk.WriteImage(img, str(pathlib.Path(file).parent / pathlib.Path(file).name))
 ```
 
-The images and corresponding binary masks are then collected:
+If an image does not have a lung region then it is dismissed. About 108 images were skipped in our case leaving about 6380.
+The output of this initial prepping was a `covid_manifest.csv` which contained these images and their mapping to `.niid.gz`.
 
-```python
-def _get_all_files(
-    input_json_dir, input_cxr_dir, input_reference_mask_dir, output_csv_filename
-):
-    all_json_files = glob.glob(str(pathlib.Path(input_json_dir) / "*.json"))
-    cxr_files = []
-    seg_files = []
-    for file in all_json_files:
-        with open(file) as f:
-            data = json.load(f)
-            cxr_file = str(pathlib.Path(input_cxr_dir) / data["image"]["filename"])
-            seg_file = str(
-                pathlib.Path(input_reference_mask_dir)
-                / (data["image"]["url"].split("/")[5] + ".png")
-            )
-            scale_reference_mask(seg_file)
-            cxr_files.append(cxr_file)
-            seg_files.append(seg_file)
-
-    return cxr_files, seg_files
-```
-
-The JSON file contains metadata pointing to the mask ID. It is a mapping of the X-ray and segmentation mask. The mask is a pixel-level map where lung pixels are 1 and everything else is 0.
+The second half of data preparation involved generating input files from our dataset. The goal is to create `val_input.csv`, `train_inputs.csv` and `test_inputs.csv`. The process and creation of these involves getting the `covid_manifest.csv` and shuffling the pairs. After that it creats the inputs files 5 times changing the order each time hence you have 5 folds of the input files. Upon random selection on the 5 collection, I chose one and these were to be the inputs for training.
 
 Input files are generated for training, validation, and testing. All images with their matching masks are shuffled, then split:
 
-- 75.5% training
-- 12.5% validation
-- 12.5% testing
+- 75.02% training(4786 images)
+- 12.49% validation(797 images)
+- 12.49% testing(797 images)
 
 == Training
 
@@ -624,6 +618,8 @@ During training we simply run the same `train.py` as was used in classification 
 During inference with the segmented model, the confidence ranged from 0.9 to 1.0 for TB positives. We ran the inference with the same number of images as the non-segmented classifier. We only had 3 non-100% confident images.
 
 
+
+
 #pagebreak()
 
 = Grad-CAM
@@ -693,3 +689,6 @@ The image is first taken and segmented before being sent to the Grad-CAM inferen
 == Conclusion
 
 Segmented images showed more focused Grad-CAM attention on the lung region compared to non-segmented images, and the model achieved higher confidence scores. Segmentation helps the classifier focus on the relevant anatomy, leading to more confident predictions.
+
+// Link your file (e.g., works.bib or works.yml)
+#bibliography("ref.bib")
