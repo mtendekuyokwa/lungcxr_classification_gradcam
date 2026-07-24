@@ -334,42 +334,127 @@ The images are resized to $256 times 256$ to make the batching better.
 
 The process loops through the epochs. It takes in the images and produces a predicted lung map. Then the reference mask is compared using DiceFocalLoss as a score of how wrong it is. Using backpropagation these internal weights are adjusted to reduce the error.
 
+The output of this training were two models; cxr_weight_loss.pt and cxr_weight_lastepoch.pt. The cxr_weight_loss was the model where the validation generalized the best compared to the last epoch. This is the one that gets overwritten after each run. The cxr_weight_lastepoch model is the one which was produced at the end of the training loop. It is saved once
+
 == Validation
 
-After each epoch, the model is validated by running it with the images and comparing the validation loss. If the loss is minimal, that epoch's weights are selected. The training involved 100 epochs with 4 batch size and a learning rate of 0.001.
-
-== Evaluation
-
-The evaluation process computes overlap and surface distance measures from the predicted binary masks.  
-Below is the evaluation as done by the NIH
-
-#table(
-  columns: (auto, auto, auto, auto, auto, auto),
-  [*Condition*], [*Dice*], [*IoU*], [*Hausdorff*], [*Mean Surf. Dist.*], [*Median Surf. Dist.*],
-  [No augmentation], [0.9445], [0.9002], [62.9599], [9.2118], [0.0],
-  [With augmentation], [0.9395], [0.8949], [60.8487], [1.8332], [0.0],
-)
-
-The Dice score of 0.9445 (without augmentation) and 0.9395 (with augmentation) indicate strong segmentation performance. The mean surface distance improved significantly with augmentation (9.21 to 1.83).
+After each epoch, the model is validated by running it with the images in `val_inputs.csv` and comparing the validation loss. If the loss is minimal, that epoch's weights are selected hence building the `cxr_weight_loss` weights. The training involved 100 epochs with 4 batch size and a learning rate of 0.001. The validation set included about (797 images). During training the epoch with the smallest error loss was selected. The best was epoch 86 it had a val loss of 0.1323. 
 
 == Inference
 
-In this stage the model is tested on unseen data. The code involves reading using SimpleITK and converting the RGB image to grayscale. Prediction happens in the MONAI pipeline where the image is resized to the specified image size.
+In this stage the model is tested on unseen data. The code involves reading using SimpleITK and converting the RGB image to grayscale as it makes it easier to make binary masks from grayscale images. Resampling happens in here for images so that the image fits the models expected input size after this the actual inference is run in the `_predict_prob_model_input_size`. 
+After predicting, a mask in `.nrrd` (near raw raster data) format is saved and written to the `pred_seg_file` column in the CSV. The outputs were used to during evaluation of the model. 
+== Evaluation
+For evaluation the dataset needed to be refined even more to fit the code. The code expected `.nrrd` as ground truth but our ground truth were in `.niid.gz` hence the masks used for evaluation were converted to `.nrrd`. Therefore in the results folder we have `covid_test` which is the segmentations made inference the model(797 images). This is from the collection `test_inputs.csv`. The `covid_ref_fixed` contains are our converted `.nrrd` ground truth of the `test_inputs.csv` folder.
+The evaluation process computes overlap and surface distance measures from the predicted binary masks. The outputs of our evaluation are the `overlap_results.csv` and `surface_distance_results.csv`
 
-After predicting, a mask in `.nrrd` (near raw raster data) format is saved and written to the `pred_seg_file` column in the CSV.
+These techniques of evaluation were inspired my the SimpleITK team @segmentation-eval. 
+=== Surface Distance analysis
+==== Hausdorff distance
+Hausdorff distance is the maximum distance between any point on the first set and its nearest point on the second set, and vice versa @hausdorff-distance. In our case we will be measuring the worst case boundary error between the predicted and the reference.
+This metric measures boundary alignment.
+```txt
+count 	797.000000
+mean 	71.994069 	
+std 	58.369681 	
+min 	13.000000 	
+25% 	39.217343 	
+50% 	57.584720 	
+75% 	84.214013 	
+max 	678.488025 	
+```
+This result shows we have large outlier data in this model. These are cases where the prediction was very off looking at the min and the max of the statistics. The distribution of this dataset is right skewed as the median is less than the mean. Looking at the standard deviation it also means that some boundaries are way off whilst others are more precise.
+==== Mean Surface Distance
+This is also known as the Mean distance to agreement is a metric that measures the average distance between the boundary points of two shapes or volumetric segment @mean-distance. It tells how far the predicted mask is edge is from the reference edge on average.
 
-== Model
+```txt
+mean_surface_distance 	
+mean 		10.326127 	
+std 		7.660720 	
+min 		2.610469 
+25% 		6.440266
+50% 		8.438700
+75% 		11.719070
+max 	 	95.538869
+```
+The mean is very low, 10 mm is an admirable amount. We do also have outliers which have a surface distance of 95mm which is too big of a gap.
 
-On the cluster the repo was cloned and the weights were pulled. Using git-lfs, the weights were available in 3 formats:
+Other units like median surface, standard deviation surface and max distance surface were calculated but due to their fluctuating and spurious values they were not used. 
 
-1. `cxr_lung_segment_excluding_heart_224.pt` — segmentation mask that excludes the cardiac silhouette, trained at 224 $times$ 224
-2. `cxr_lung_segment_including_heart_224.pt` — segmentation mask that includes the heart region, trained at 224 $times$ 224
-3. `cxr_lung_segment_including_heart_512.pt` — same mask definition, trained at 512 $times$ 512
+=== Overlap measures
+==== Jaccard
+This is a measurement of how similar two sets of items are. This also known as the jaccard index or jaccard similarity .In our case we are using the jaccard similarity to compare how similar our predicted mask matches against the reference mask which is our ground truth. The sets are generated by first converting our masks into binary masks of 1 and 0.
+Then using SimpleITK each pixel is compared.
+Below is the analysis of our jaccard similarity over 797 images of the covid dataset.
+```txt
+count 	797.000000 
+mean 	0.904791 
+std 	0.050317 
+min 	0.558498 
+25% 	0.888669 
+50% 	0.918583 
+75% 	0.935847 
+max 	0.970691 
+```
+This is good training as it shows we have a 90% union in our mean  and the standard deviation being 0.05 which shows our model is consistent. Our median is also higher than mean making the distribution left score. 
+==== Dice
+Similary to jaccard, dice also measures how similar the ground truth is to the predicted segmentation. The formula for dice score is $ "DSC" = frac(2 |P inter R|, |P| + |R|) $. Where *P* means predicted and *R* means referenced. When the value of jaccard increases so does the dice score  
+Below is the analysis of the results 
 
-The trial was run with `cxr_lung_segment_including_heart_512.pt` because it was the recommended variant at the native 512 resolution, avoiding the resolution mismatch. A 512 $times$ 512 *excluding heart* weight was not available in the released model set.
+```txt
+count  	797.000000 
+mean 	 0.949229 	
+std 	 0.029884 	
+min 	 0.716713 	
+25% 	 0.941053 	
+50% 	 0.957564 	
+75% 	 0.966861 	
+max 	 0.985128 	
 
-#pagebreak()
+```
+==== Volume similarity
+This does not focues on overlap as such but mostly pixel count of the predicted and reference mask. The metric answers whether or not the models predictions are producing large masks or not. In our case it is mostly looking at the foreground and not the background.    
+```txt
+count 	797.000000 
+mean 	 	-0.007084 
+std 	 	0.069497 	
+min 	 	-0.402028 
+25% 	 	-0.039264 
+50% 	 	-0.011142 
+75% 	 	0.017255 	
+max 	 	0.508830 	
+```
+With our mean being `-0.007` it shows that our model is unbiased in size. We do have an outlier hence our max is around 0.5
+==== Confusion matrix
+False negative is used in a confusion matrix where a truth is classified as false. The concept transfers here for lung segmentation. In our case it means that a model will mark pixel as background whilst the pixel is actually foreground(lung). 
+False positive is our case means the model classified an pixel that is foreground as lung.
 
+```txt
+false_negative 	false_positive
+mean 	 	0.053264 	0.025812
+std 		0.036718 	0.035663
+min 		0.007116 	0.001128
+25% 	0.029707 	0.009516
+50% 	0.044958 	0.016016
+75% 	0.066487 	0.026999
+max 	0.363840 	0.457849
+```
+This helps us figure out whether or not our model is hallucinating or not. Our mean has a 2:1 ratio on the false positive and false_negative scale. Meaning is twice as likely to hallucinate a false background than a lung.
+
+
+
+= Lung CXR Evaluation
+After creation of the model from the `covid dataset` an inference was run on another dataset. This was the `TB-positive` dataset from NIH and also Darwin dataset from v7 labs @Danilov2022.
+== TB-Positive pipeline
+This pipeline used 6623 images from NIH. Filtering out the data based on criteria was not done because most of the factors like country and outlier are not strong factors to that can alter the experiment.
+=== Running inference
+The `--post_process` was set to true meaning that in cases where segmentation created some small extractions which were not part of the main segment they should be smoothed out. Outside this change the inference was run on the similar parameters as done in the covid inference. 
+=== Running evaluation
+Considering we have the masks for our ground truth for TB, running an evaluation meant evaluating the outputs of inference in terms of surface distance which looks at the Hausdorff distance between the predicted mask and the ground truth mask. 
+
+During evaluation also looks at the overlap between the mask predicted and ground truth mask.
+==== Outputs
+===== Surface Distance analysis
 = Lung CXR Cluster Pipeline
 #figure(
   image("images/lungseginference.png"),
