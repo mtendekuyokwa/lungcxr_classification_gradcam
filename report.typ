@@ -86,15 +86,14 @@ The DICOM images are $652 times 689$.
 
 === Clinical Metadata
 
-The images collected from NIH have metadata describing each patient. Out of the 6623 total images, 3500 were used for the positive class. The selected images were chosen randomly from the set.
-We have 26 columns in the metadata. Four columns have notable info:  number_of_children (1363), number_of_daily_contacts (932), and total bmi (657). 
+The images collected from NIH have metadata describing each patient. 6623 were used in the research. The metadata of the image were analyzed as follows 
 
-=== Country Distribution
+==== Country Distribution
 
-Country distribution is important to note as different countries use different X-ray machines.These machines are set to  different exposure settings, and different processing guidelines. For instance, Belarus and South Africa have different protocols on how they use the X-ray machines, and it is best to look at this.
+Country distribution is important to note as different countries use different X-ray machines.These machines are set to different exposure settings, and different processing guidelines. For instance, Belarus and South Africa have different protocols on how they use the X-ray machines, and it is best to look at this.
 
 #figure(
-  image("images/country_distribution.png", width: 80%),
+  image("images/country_distribution_fixed.png", width: 80%),
   caption: [Country distribution of TB-positive samples],
 )
 
@@ -112,24 +111,24 @@ print((country_counts / len(positive_sampled) * 100).round(2))
 Output:
 
 ```text
-country         Percentage 
-Ukraine         33.97
-Georgia         20.60
-Kazakhstan      16.00
-Belarus         13.60
-Moldova          4.57
-Romania          4.43
-Kyrgyzstan       3.89
-Azerbaijan       1.20
-South Africa     0.83
-Nigeria          0.60
+Country         Percentage
+Ukraine         33.93
+Georgia         19.92
+Kazakhstan      16.73
+Belarus         13.76
+Moldova          4.62
+Romania          4.38
+Kyrgyzstan       3.58
+Azerbaijan       1.30
+South Africa     0.85
+Nigeria          0.66
 India            0.26
-Senegal          0.06
+Senegal          0.03
 ```
 
-The images sampled lean more towards the European region than Africa. Ukraine (33.97%), Georgia (20.60%), and Kazakhstan (16.00%) are the top three represented countries.
+The images sampled lean more towards the European region than Africa. Ukraine, Georgia, and Kazakhstan are the top three represented countries.
 
-=== Resistance Type
+==== Resistance Type
 
 Another insight that can be pulled from the metadata is resistance type. Drug-resistant and drug-sensitive TB present different radiological patterns on the chest X-ray. Drug-resistant cases show more damage to the lungs while drug-sensitive cases show less.
 
@@ -165,22 +164,22 @@ In the positive sample we have 6 types of TB:
 )
 
 #figure(
-  image("images/resistance_type.png", width: 75%),
+  image("images/resistance_type_fixed.png", width: 75%),
   caption: [Resistance type distribution],
 )
 
 #table(
   columns: (auto, auto),
   [*type_of_resistance*], [*Representation (%)*],
-  [MDR non XDR], [44.57],
-  [Sensitive], [29.14],
-  [XDR], [9.66],
-  [Pre-XDR], [8.11],
-  [Mono DR], [6.23],
-  [Poly DR], [2.29],
+  [MDR non XDR], [45.02],
+  [Sensitive], [28.46],
+  [XDR], [9.78],
+  [Pre-XDR], [8.09],
+  [Mono DR], [6.24],
+  [Poly DR], [2.40],
 )
 
-=== CXR Outlier
+==== CXR Outlier
 
 In the metadata provided, some cases have chest X-rays that do not fit the usual patterns. These have been flagged as outliers by the NIH. These can also represent images that are on the extreme ends of the infection.
 
@@ -191,11 +190,11 @@ The images have been classed as:
 - Error
 
 #figure(
-  image("images/cxr_outlier.png", width: 65%),
+  image("images/cxr_outlier_fixed.png", width: 65%),
   caption: [CXR quality flag distribution],
 )
 
-=== Case Definitions and Outcome
+==== Case Definitions and Outcome
 
 This shows the stage at which the disease is and what period the chest X-ray was taken. The case definitions include:
 
@@ -209,11 +208,11 @@ This shows the stage at which the disease is and what period the chest X-ray was
 )
 
 #figure(
-  image("images/case_definition_outcome.png", width: 90%),
+  image("images/case_definition_outcome_fixed.png", width: 90%),
   caption: [Case definition and outcome distributions],
 )
 
-=== Patient Duplication
+==== Patient Duplication
 
 In the data, we have patients with multiple images. It is best to see how they are spread so we do not end up with all X-ray images being from one patient, which would bias the model.
 
@@ -225,53 +224,33 @@ print(positive_sampled['patient_id'].value_counts().describe())
 Output:
 
 ```text
-Unique patients: 3129 / 3500 images
-count    3129.000000
-mean        1.118568
-std         0.442691
+Unique patients: 5480 / 6623 images
+count    5480.000000
+mean        1.208577
+std         0.717497
 min         1.000000
 25%         1.000000
 50%         1.000000
 75%         1.000000
-max         6.000000
+max        16.000000
 ```
 
-Upon deduplication, we resolved to 3129 images out of 3500. Most patients have a single image (mean 1.12, max 6).
+Upon deduplication, we resolved to 5480 images out of 6623. Most patients have a single image (mean 1.2, max 16). Looking how close the 70th and 50th percentile, we do not have alot of outliers other than the ones stated by the NIH team.
+==== Image Masks
+In preparation of this dataset and our experiment for lung segmentation, image masks were needed for our dataset to ask ground truth during training. This dataset did not have the masks. Multiple approach were reviewed to get the annotations and the best one was using the model by the NIH team built for segmentation.
 
-== Negative Images
+This came about after trying out segmentation by hand and segmentation by model and reviewed the 10 results on which one captured the lung best. A secondary source(final year medical student) also confirmed that the model produced better segmentation compared to annotater.
 
-These use the dataset from Kaggle referenced by Tawsifur Rahman. This dataset includes 3500 images which have been curated from the pneumonia dataset. The data is in PNG format at $512 times 512$ resolution.
-
-Out of the 3500 images:
-
-- 406 CXR images are collected from the National Library of Medicine (NLM)
-- 3094 from the Radiological Society of North America (RSNA)
-
-This includes data from the Montgomery County chest X-ray set and the Shenzhen chest X-ray set.
-
-The metadata is minimal (simply the image size), so not much insight can be drawn from it. A check for duplicates found none.
-
-```python
-print(f"Number of duplicate rows in negative_sampled: {negative_sampled.duplicated().sum()}")
-```
-
-Output:
-
-```text
-Number of duplicate rows in negative_sampled: 0
-```
-
-The data was also reviewed to see if it was augmented using a shell script:
-
-```bash
-ls -l ./Normal/ | awk '{print $5}' | sort | uniq -c | sort -nr | head -n 20
-```
-
-This showed that some images were augmented because PNGs are lossless images when rotated.
+==== Negative Images
+This dataset was part of an integrated dataset consisting of 6810 images. Only the Darwin dataset was chosen from this integration that being 6106 images. This subset of the integrated dataset is called Darwin dataset. This is a pneumonia dataset has a range of images from $156 times 156$ to $5600 times 4700$ @Danilov2022.   
+===== Images Masks
+This included masks which were in PNG format and were later converted to `.niid.gz` format to match the file type the code was ready for.
+This dataset also had annotations which were in json format. The annotations could be converted to `.niid.gz` and would be as effective as the png conversion
 
 #pagebreak()
 
-= Lung Segmentation
+= Lung Segmentation Training
+The goal of this pipeline is to produce lung segmentation model after training it on chest x-ray images.  
 == Data
 === Aggregation of image files
 This included an aggregation of images from IEE @cohen2020covid and  kaggle dataset @Kermany2018. These two datasets had annotations in the v7 labs dataset @v7labs. The annotations in the v7 labs repo have a file `original_filename` in its namespace and also in the json which was used in if figuring our the files to take what was the file for them. 
@@ -280,8 +259,9 @@ The masks available were in json but the lungcxr `lung-segmentation` pipeline ex
 
 To convert the `json` annotations made by v7 labs using darwin annotate into a format it demanded for json to be imported and creating an image with all 0s symbolizing the background and as the json annotations are being read it substitutes those point with 1s. 
 
-These are later saved as `.niid.gz`. In the `.niid.gz` we used the RAS(Right Anterior Superior) format
-To compare the outputs we also output them in png format.
+These are later saved as `.niid.gz`. In the `.niid.gz` we used the RAS(Right Anterior Superior) format for our positioning system.
+
+Lastly, A mapping was to be created for the image against the mask. Using the annotations json to point to the original_filename of the file and the mask id. The output of this was a `all_files.csv` which includes all this mapping. 
 ==== Output
 The output of this compilation produced two datasets; Nift_dataset/ and png_dataset. In the Nift_dataset/ we have `labels/` and `images`, these are in `.niid.gz` format. In png_dataset/ we had the same data in png formart. In the NIH repo, it was expected the images to be pngs and the masks to be `.niid.gz` hence the images from `png_dataset` were partnered up with masks from `Nift_dataset`. 
 
@@ -356,12 +336,7 @@ The process loops through the epochs. It takes in the images and produces a pred
 
 == Validation
 
-After each epoch, the model is validated by running it with the images and comparing the validation loss. If the loss is minimal, that epoch's weights are selected.
-
-```python
-if (epoch + 1) % val_interval == 0:
-    model.eval()
-```
+After each epoch, the model is validated by running it with the images and comparing the validation loss. If the loss is minimal, that epoch's weights are selected. The training involved 100 epochs with 4 batch size and a learning rate of 0.001.
 
 == Evaluation
 
