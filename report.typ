@@ -244,8 +244,8 @@ This came about after trying out segmentation by hand and segmentation by model 
 ==== Negative Images
 This dataset was part of an integrated dataset consisting of 6810 images. Only the Darwin dataset was chosen from this integration that being 6106 images. This subset of the integrated dataset is called Darwin dataset. This is a pneumonia dataset has a range of images from $156 times 156$ to $5600 times 4700$ @Danilov2022.   
 ===== Images Masks
-This included masks which were in PNG format and were later converted to `.niid.gz` format to match the file type the code was ready for.
-This dataset also had annotations which were in json format. The annotations could be converted to `.niid.gz` and would be as effective as the png conversion
+This included masks which were in json format and were later converted to `.niid.gz` format to match the file type the code was ready for.
+This dataset also had annotations which were in json format. The annotations could be converted to `.niid.gz` and would be as effective as the png conversion. The first conversion was simple and did were not set to binary but since our code expects the masks to be in binary they were converted into binary form.
 
 #pagebreak()
 
@@ -446,54 +446,61 @@ This helps us figure out whether or not our model is hallucinating or not. Our m
 = Lung CXR Evaluation
 After creation of the model from the `covid dataset` an inference was run on another dataset. This was the `TB-positive` dataset from NIH and also Darwin dataset from v7 labs @Danilov2022.
 == TB-Positive pipeline
-This pipeline used 6623 images from NIH. Filtering out the data based on criteria was not done because most of the factors like country and outlier are not strong factors to that can alter the experiment.
+This pipeline used *6623* images from NIH. Filtering out the data based on criteria was not done because most of the factors like country and outlier are not strong factors to that can alter the experiment.
 === Running inference
 The `--post_process` was set to true meaning that in cases where segmentation created some small extractions which were not part of the main segment they should be smoothed out. Outside this change the inference was run on the similar parameters as done in the covid inference. 
 === Running evaluation
 Considering we have the masks for our ground truth for TB, running an evaluation meant evaluating the outputs of inference in terms of surface distance which looks at the Hausdorff distance between the predicted mask and the ground truth mask. 
-
 During evaluation also looks at the overlap between the mask predicted and ground truth mask.
+
 ==== Outputs
 ===== Surface Distance analysis
-= Lung CXR Cluster Pipeline
-#figure(
-  image("images/lungseginference.png"),
-  caption: "running inference of segmentation on cluster"
+#table(
+  columns:(auto,auto,auto),
+  [],[hausdorff_distance  ],[mean_surface_distance],
+[mean], [ 239.603401],[  36.065442],
+[std ],[ 269.903290],[  58.973325],
+[min ],[   3.000000],[   0.327875],
+[25% ],[  61.611687],[   7.490517],
+[50% ],[ 145.065502],[  17.220925],
+[75% ],[ 332.372532],[  44.504697],
+[max ],[2959.547432],[1792.278045],
 )
-On the cluster, inference was run on the TB-positive images and also on the negative PNG images.
+         
+The results of our inference tell multiple stories about how well segmentation was done on each image. 
+Firstly looking at the `mean_surface_distance`, it shows that our mean is 36 and our max value is 1792. This means that we have outliers that are very large. We can categorize these outliers as *bad*. This is confirmed by the standard deviation being 58. It also shows that the model leans towards the lower values. We also have a mean of *239* in our `hausdorff_distance` which tells a similar story. It shows the model is not performing well as our outlier max is about 2959.55 which is very far from the mean.
 
-== Inputs
+The median of mean_surface_distance shows that it is 17.22 which lower and compared to the 75th percentile hence our inference has more *bad* classifications compared to *good* and *excellent*.
 
-Since we are simply inferencing, the TB-positive images consisted of an image path and ID, and so did the normal images. The CSV for TB-positive had 6623 entries but only 3500 were selected for segmentation (random selection). For normal we already had 3500 images. Both sets have an ID and file path to the image.
+===== Overlap surface analysis
 
-The inference simply runs by following the file path and running segmentation of the files with the weights from NIH.
+#table(
+  columns:(auto,auto,auto,auto,auto,auto),
+  [],[jaccard],[dice],[volume_similarity],[false_negative],[false_positive],
+[mean] , [  0.876266 ] ,[  0.925779 ]       ,[  0.080102 ] ,   [  0.035801 ],    [  0.078278 ],
+[std]  , [ 0.142391  ] ,[ 0.110951  ]       ,[ 0.192320  ] ,   [ 0.068934  ],    [ 0.086257  ],
+[min]  , [ 0.000000  ] ,[ 0.000000  ]       ,[-1.989272  ] ,   [ 0.000000  ],    [ 0.000133  ],
+[25%]  , [ 0.857475  ] ,[ 0.923270  ]       ,[-0.000812  ] ,   [ 0.011871  ],    [ 0.016486  ],
+[50%]  , [ 0.924066  ] ,[ 0.960535  ]       ,[ 0.022668  ] ,   [ 0.019760  ],    [ 0.044350  ],
+[75%]  , [ 0.958847  ] ,[ 0.978991  ]       ,[ 0.093368  ] ,   [ 0.035568  ],    [ 0.110088  ],
+[max]  , [ 0.985908  ] ,[ 0.992904  ]       ,[ 1.982999  ] ,   [ 1.000000  ],    [ 0.593964  ],
+)
+Here we are mostly looking at how much of the mask of the predicted model matches the mask of the reference. The most important columns in the table
+are the dice coefficient and the confusion matrix values i.e false_positive & false_negative. 
 
-Considering that the TB images are in DICOM and have a resolution that differs from the standard ($512 times 512$), they are resampled into $512 times 512$ when running inference. The sliding window (the box used to scan over an image) is also set to $512 times 512$. Post-processing is set to true so that during segmentation, tiny segments are ignored.
+The mean is 0.925 which means that most of the images masks match with reference. The standard deviation being far from the mean shows that we have alot of outliers. 
 
-== Internal Process
+==  Categorization metric
+Based of the data analysis grouping the image inference into *excellent*,*good* and *bad* is important but not simple. Only using one metric could tell half of the story hence it is best to choose a collection of sensible roles. 
 
-When running inference, no error is calculated because there is no single source of ground truth. Error is calculated during training. During training, Dice and focal loss are used. The Dice component measures overlap between the ground truth mask and predicted mask.
+For our metric on categorizing the segmentation on *excellent*, *good* and *bad*, we'll use not only dice but hausdorff distance too. The reason of not using dice or hausdorff distance alone is that dice tells only one part of the story hence it is important to see the full picture.
 
-The training involves looking for overlap in masking points made by humans and the masking points predicted by the model.
+If we use dice alone we'll have tunnel vision as it looks at whole overlap and does not tell about local errors. Hausdorff fills in this gap by showing how much the model is off. For instance if we have two cases where both have a dice score of 0.9 but one has a hausdorff of 40 and another 500. This means about 500 units of this is wrong and can affect classification.
 
-The Dice component is mixed with focal loss where the pixels in the lung interior have the same weight as those at the edges.
 
-== Output
 
-The output of segmentation is a `.nrrd` (near raw raster data) file. The goal is not to classify the segmentation but to simply produce it. No external metadata is in the `.nrrd`. The mask is later taken and used in classification. The masking covers the whole lung, not a specific part or lesion.
-
-#pagebreak()
 
 = Classification
-
-Classification is done in two forms:
-
-1. Images that are *#emph[not segmented]* are classified
-2. Images that *#emph[are segmented]* are classified
-
-This builds two models. The goal is to see how much segmentation affects the accuracy of the model's inference.
-
-== Classification Without Segmentation
 #figure(
   image(
     "images/classificationw_outseg.png"
@@ -505,51 +512,12 @@ In this stage we look at the image as it is without any removal or extraction of
 
 The data for this stage are the images, both normal and TB-positive ones. The normal images are in PNG format but the TB-positive images are in DICOM, which meant there was a need to convert so that both images are in the same binary format. Both datasets are in grayscale already.
 
-During this process, to avoid the model being skewed toward one end, only 3500 images were converted and used for training. Hence, in total only 7000 images were involved in the training.
+During this process, to avoid the model being skewed toward one end, only 6000 images were converted and used for training. Hence, in total only 120000 images were involved in the pipeline.
 
-Below is the DICOM-to-PNG conversion script:
-
-```python
-tb_df = pd.read_csv('tb_positive_files.csv')
-tb_sample = tb_df.sample(n=3500, random_state=42)
-tb_dest = pathlib.Path('classification_data/Tuberculosis')
-tb_dest.mkdir(parents=True, exist_ok=True)
-
-converted, failed, skipped = 0, 0, 0
-for i, f in enumerate(tb_sample['cxr_file']):
-    src = pathlib.Path(f)
-    dst = tb_dest / f"{i:05d}.png"
-    if dst.exists():
-        skipped += 1
-        continue
-    try:
-        ds = pydicom.dcmread(src)
-        arr = ds.pixel_array.astype(np.float32)
-        arr = arr - arr.min()
-        if arr.max() > 0:
-            arr = arr / arr.max()
-        arr = (arr * 255).astype(np.uint8)
-        img = Image.fromarray(arr).convert('RGB')
-        img.save(dst)
-        converted += 1
-    except Exception as e:
-        print(f"Failed: {src} — {e}")
-        failed += 1
-
-print(f"Converted {converted} TB images, {failed} failed, {skipped} already done")
-```
 
 === Data Preparation
-
-During this process we produce the `val_inputs.csv`, `test_input.csv`, and `train_inputs.csv`, but first we remove the outlier-flagged images in the TB datasets, as these affect the model's generalization.
-
-```python
-# Filter out outlier/error flagged images
-tb = tb[tb['cxr_outlier'] == 'normal'].copy()
-print(f"TB pool after outlier filtering: {len(tb)}")
-tb['label'] = 1
-tb['class'] = 'Tuberculosis'
-```
+==== Splitting
+After this process, we produce the `val_inputs.csv`, `test_input.csv`, and `train_inputs.csv`. These are produced after reshuffling the `all_inputs.csv`. They each have 4 columns. `dice-score` to keep the dice coefficient, `hausdorff-distance` to keep the hausdorff_distance, `has-tb` a boolean on whether it is a tb image, `pred-mask` for the predicted mask by our lung_cxr_segmentation pipeline and `image-path`.
 
 We then load the CSV for normal images and split into train, val, and test:
 
@@ -568,10 +536,6 @@ tb_train = tb[tb['patient_id'].isin(tb_train_p)]
 tb_val   = tb[tb['patient_id'].isin(tb_val_p)]
 tb_test  = tb[tb['patient_id'].isin(tb_test_p)]
 
-# Balance TB train set down to a fixed sample size
-TB_TRAIN_TARGET = 3500
-if len(tb_train) > TB_TRAIN_TARGET:
-    tb_train = tb_train.sample(n=TB_TRAIN_TARGET, random_state=42)
 ```
 
 We then combine these into collective CSV files containing both positive and negative images:
@@ -599,48 +563,12 @@ Resulting split:
 #table(
   columns: (auto, auto, auto),
   [*Split*], [*TB*], [*Normal*],
-  [Train], [2461], [2450],
-  [Validation], [532], [525],
-  [Test], [507], [525],
+  [Train], [], [],
+  [Validation], [], [],
+  [Test], [], [],
 )
-
-=== Training
-
-In this stage we build a binary classifier for tuberculosis (TB vs. normal). The model used is ResNet18 and the goal is to output two classes: TB-positive or normal. In the training loop, we get the batch, learn, and adjust the weights. When the validation error is at its lowest, the weights are saved.
-
-In the process of building the model, we load ResNet18 with ImageNet pretrained weights. It runs for 100 epochs. The output was the `train_classifier.pt` and it was found at iteration 42 with a validation loss of 0.0006.
-
-For training we use cross-entropy loss, comparing logits and targets. The validation loss is calculated using averaged cross-entropy while accuracy is simply measured using the predicted labels against the true labels. Validation loss determines whether or not to save the weights.
-
-=== Inference
-
-Once the model is built we run and test it on `test_input.csv`. When running the `tb_classifier.pt` with confidence level 1 being TB-positive and 0 being Normal, the range was 0.583 to 1. 90% of the confidence was between 0.98 and 1. In summary, we had 8 non-100% confident results out of 100 images.
-
-=== Output
-
-The output is a CSV with the following columns:
-
-#table(
-  columns: (auto, auto, auto),
-  [*Output*], [*Meaning*], [*States*],
-  [true_label], [Actual value], [Tuberculosis / Normal],
-  [predicted], [Predicted value], [Tuberculosis / Normal],
-  [confidence], [Floating number between 0 and 1], [],
-)
-
-== Classification With Segmentation
-
-Classification with segmentation uses the same approach as without segmentation, but with the images masked to show only the lungs.
-
-#figure(
-  image(
-    "images/classificationw_seg.png"
-  )
-)
-=== Data Preparation (Masking Images)
-
 The most important step is masking: we take the images and apply the segmentation mask so that the model only sees the lungs during training.
-
+===== Masking images
 Firstly the image is loaded and the mask is loaded too. The mask is in `.nrrd` format where the binary has 1 as lung and 0 as background.
 
 ```python
@@ -669,16 +597,31 @@ masked[~mask_arr] = 0
 
 This "blacks out" the background of the image and only keeps the lungs. The result is saved an image
 
+
 === Training
 
-During training we simply run the same `train.py` as was used in classification without segmentation but the twist is that we point to the `classification_data_segmented` folder where only have masked images. The output is `train_classifier_segmented.pt`. The weights are saved in results.
+In this stage we build a binary classifier for tuberculosis (TB vs. normal). The model used is ResNet18 @resnet18 and the goal is to output two classes: TB-positive or normal. In the training loop, we get the batch, learn, and adjust the weights. When the validation error is at its lowest, the weights are saved.
 
-=== Inferencing
+In the process of building the model, we load ResNet18 with ImageNet pretrained weights. It runs for 100 epochs. The output was the `train_classifier.pt` and it was found at iteration 42 with a validation loss of 0.0006.
 
-During inference with the segmented model, the confidence ranged from 0.9 to 1.0 for TB positives. We ran the inference with the same number of images as the non-segmented classifier. We only had 3 non-100% confident images.
+For training we use cross-entropy loss, comparing logits and targets. The validation loss is calculated using averaged cross-entropy while accuracy is simply measured using the predicted labels against the true labels. Validation loss determines whether or not to save the weights.
 
+=== Inference
 
+Once the model is built we run and test it on `test_input.csv`. When running the `tb_classifier.pt` with confidence level 1 being TB-positive and 0 being Normal, the range was 0.583 to 1. 90% of the confidence was between 0.98 and 1. In summary, we had 8 non-100% confident results out of 100 images.
 
+=== Evaluation
+=== Output
+
+The output is a CSV with the following columns:
+
+#table(
+  columns: (auto, auto, auto),
+  [*Output*], [*Meaning*], [*States*],
+  [true_label], [Actual value], [Tuberculosis / Normal],
+  [predicted], [Predicted value], [Tuberculosis / Normal],
+  [confidence], [Floating number between 0 and 1], [],
+)
 
 #pagebreak()
 
@@ -711,7 +654,9 @@ The `with torch.no_grad()` context manager prevents memory from being saved. Aft
 
 The Grad-CAM produces an attention map that is upscaled to $512 times 512$. The attention map is then passed through a color map — higher values turn bright red (high activation) and lower values turn blue (low activation). The overlay is then constructed and merged with the input image.
 
-== Inference — No Segmentation
+== Inference — Excellent Segmentation
+== Inference — Good Segmentation
+== Inference — Bad Segmentation
 
 During this stage, unseen TB-positive images are run and produce results. Here is an example of a non-segmented image predicted as TB-positive (correct):
 
