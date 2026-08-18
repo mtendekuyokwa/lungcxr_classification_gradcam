@@ -1,0 +1,10 @@
+cxr_file,true_label,predicted_label,tb_probability,category
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/2.25.55858426848031640930237859097853748786.png,1,0,0.15337895,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/2.25.211763392429930730732328260298021844990.png,1,0,0.14931448,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/1.2.826.0.1.3680043.2.1125.1.49073459207614286833592560313146279.png,1,0,0.24387668,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/1.2.826.0.1.3680043.2.1125.1.38155522784865419156826331337243146.png,1,0,0.20496862,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/1.2.826.0.1.3680043.2.1125.1.10589094407871135674018413553484238.png,1,0,0.4739908,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/1.2.826.0.1.3680043.2.1125.1.85652657889492466665498519030182081.png,1,0,0.4789205,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/1.2.826.0.1.3680043.2.1125.1.8356953705400392102905092088730883.png,1,0,0.32568964,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/2.25.226074186581133236130911361087001183857.png,1,0,0.025361003,excellent
+/head/NFS/mkuyokwa/lungcxr/lung_cxr_segmentation/TB_Positive/1.2.826.0.1.3680043.2.1125.1.45434466793839184002589454030485271.png,1,0,0.38254306,bad

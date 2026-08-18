@@ -50,7 +50,7 @@ The data can be categorized as TB-positive and normal.
 
 == Positive TB Images
 
-These are chest x-ray images that have been taken and tested for TB already and the results were positive. These were sourced from the NIH portal and are in the format of DICOM. These have an ID in the format of UUID and are double nested.
+These are chest X-ray images that were taken and tested for TB with positive results. They were sourced from the NIH portal and are in DICOM format. Each image has a UUID-based ID and is double-nested.
 
 When downloaded, the files are in zip format and upon extraction the file structure looks like this:
 
@@ -74,7 +74,7 @@ Below is a description of each folder and file:
   ],
   [*Series Instance UID*:],
   [
-    This is the folder inside the study instance.These represent images that were grouped together under the same technical conditions during one study.
+    This is the folder inside the study instance. These represent images that were grouped under the same technical conditions during one study.
   ],
   [*Service Object Pair (SOP UID)*:],
   [
@@ -86,11 +86,11 @@ The DICOM images are $652 times 689$.
 
 === Clinical Metadata
 
-The images collected from NIH have metadata describing each patient. 6623 were used in the research. The metadata of the image were analyzed as follows 
+The images collected from NIH have metadata describing each patient. 6623 images were used in the research. The metadata of the images was analyzed as follows: 
 
 ==== Country Distribution
 
-Country distribution is important to note as different countries use different X-ray machines.These machines are set to different exposure settings, and different processing guidelines. For instance, Belarus and South Africa have different protocols on how they use the X-ray machines, and it is best to look at this.
+Country distribution is important to note as different countries use different X-ray machines. These machines are set to different exposure settings and processing guidelines. For instance, Belarus and South Africa have different protocols on how they use the X-ray machines, and it is best to look at this.
 
 #figure(
   image("images/country_distribution_fixed.png", width: 80%),
@@ -235,17 +235,17 @@ min         1.000000
 max        16.000000
 ```
 
-Upon deduplication, we resolved to 5480 images out of 6623. Most patients have a single image (mean 1.2, max 16). Looking how close the 70th and 50th percentile, we do not have alot of outliers other than the ones stated by the NIH team.
+Upon deduplication, we resolved to 5480 images out of 6623. Most patients have a single image (mean 1.2, max 16). Looking at how close the 75th and 50th percentiles are, we do not have many outliers other than those flagged by the NIH team.
 ==== Image Masks
-In preparation of this dataset and our experiment for lung segmentation, image masks were needed for our dataset to ask ground truth during training. This dataset did not have the masks. Multiple approach were reviewed to get the annotations and the best one was using the model by the NIH team built for segmentation.
+In preparation for this dataset and our lung segmentation experiment, image masks were needed as ground truth during training. This dataset did not have the masks. Multiple approaches were reviewed for obtaining annotations, and the best one was using the NIH team's segmentation model.
 
-This came about after trying out segmentation by hand and segmentation by model and reviewed the 10 results on which one captured the lung best. A secondary source(final year medical student) also confirmed that the model produced better segmentation compared to annotater.
+This was decided after trying both manual and model-based segmentation and reviewing the 10 results to see which captured the lung best. A secondary source (a final-year medical student) also confirmed that the model produced better segmentation than the annotator.
 
 ==== Negative Images
-This dataset was part of an integrated dataset consisting of 6810 images. Only the Darwin dataset was chosen from this integration that being 6106 images. This subset of the integrated dataset is called Darwin dataset. This is a pneumonia dataset has a range of images from $156 times 156$ to $5600 times 4700$ @Danilov2022.   
-===== Images Masks
-This included masks which were in json format and were later converted to `.niid.gz` format to match the file type the code was ready for.
-This dataset also had annotations which were in json format. The annotations could be converted to `.niid.gz` and would be as effective as the png conversion. The first conversion was simple and did were not set to binary but since our code expects the masks to be in binary they were converted into binary form.
+This dataset was part of an integrated set of 6810 images. Only the Darwin dataset was chosen from this integration, consisting of 6106 images. This subset is called the Darwin dataset. It is a pneumonia dataset with images ranging from $156 times 156$ to $5600 times 4700$ @Danilov2022.   
+===== Image Masks
+This subset included masks in JSON format that were later converted to `.niid.gz` to match the file type the code expected.
+The dataset also had annotations in JSON format. The annotations could be converted to `.niid.gz` and would be as effective as the PNG conversion. The first conversion was simple but did not produce binary output; since our code expects binary masks, they were converted into binary form.
 
 #pagebreak()
 
@@ -253,17 +253,17 @@ This dataset also had annotations which were in json format. The annotations cou
 The goal of this pipeline is to produce lung segmentation model after training it on chest x-ray images.  
 == Data
 === Aggregation of image files
-This included an aggregation of images from IEE @cohen2020covid and  kaggle dataset @Kermany2018. These two datasets had annotations in the v7 labs dataset @v7labs. The annotations in the v7 labs repo have a file `original_filename` in its namespace and also in the json which was used in if figuring our the files to take what was the file for them. 
+This included an aggregation of images from IEE @cohen2020covid and  kaggle dataset @Kermany2018. These two datasets had annotations in the v7 labs dataset @v7labs. The annotations in the v7 labs repo contain an `original_filename` field in their JSON, which was used to determine which files to include. 
 === Getting masks
 The masks available were in json but the lungcxr `lung-segmentation` pipeline expected the masks to be in `.niid.gz`. This is a Nift(Neuroimaging Informatics Technology Initiative) compressed format which allows a 3D masks for images. 
 
-To convert the `json` annotations made by v7 labs using darwin annotate into a format it demanded for json to be imported and creating an image with all 0s symbolizing the background and as the json annotations are being read it substitutes those point with 1s. 
+To convert the JSON annotations made by v7 labs using Darwin Annotate into the required format, the JSON was imported and an image of all zeros (background) was created. As the JSON annotations were read, those points were substituted with 1s. 
 
-These are later saved as `.niid.gz`. In the `.niid.gz` we used the RAS(Right Anterior Superior) format for our positioning system.
+These are later saved as `.niid.gz`. In the `.niid.gz` we used the RAS (Right Anterior Superior) format for our positioning system.
 
-Lastly, A mapping was to be created for the image against the mask. Using the annotations json to point to the original_filename of the file and the mask id. The output of this was a `all_files.csv` which includes all this mapping. 
+Lastly, a mapping was created between each image and its mask, using the annotations JSON to link the `original_filename` to the mask ID. The output was an `all_files.csv` containing all these mappings. 
 ==== Output
-The output of this compilation produced two datasets; Nift_dataset/ and png_dataset. In the Nift_dataset/ we have `labels/` and `images`, these are in `.niid.gz` format. In png_dataset/ we had the same data in png formart. In the NIH repo, it was expected the images to be pngs and the masks to be `.niid.gz` hence the images from `png_dataset` were partnered up with masks from `Nift_dataset`. 
+The output of this compilation produced two datasets: `Nift_dataset/` and `png_dataset/`. In the `Nift_dataset/` we have `labels/` and `images/` in `.niid.gz` format. In `png_dataset/` we had the same data in PNG format. The NIH repo expected the images to be PNGs and the masks to be `.niid.gz`, so the images from `png_dataset/` were paired with masks from `Nift_dataset/`. 
 
 #figure(
   image(
@@ -283,9 +283,9 @@ For segmentation we use the NIH lung CXR segmentation repository. The pipeline f
 == Data Preparation
 
 This stage has `data_prep` and `generate_input_files`. 
-For data prepping, it means the code reads the covid annotation json filse and then finds the expected path for the png file from the dataset made and its matching Nift_dataset label. Files which had either the image or the mask missing were skipped. 16 images were skipped in our case and we had about 6504.  
+For data preparation, the code reads the COVID annotation JSON files and then finds the expected path for the PNG file from the dataset and its matching Nift_dataset label. Files that had either the image or the mask missing were skipped. 16 images were skipped in our case, leaving about 6504.  
 
-It also involves Mask scaling. This is done by reading each image binary with SimpleITK. The PNG binary has values from 0 to 255 and the values are compared to produce 0 and 1. Every value that is 255 is 1 and everything else is 0.
+It also involves mask scaling. This is done by reading each image's binary data with SimpleITK. The PNG binary has pixel values from 0 to 255, which are compared to produce 0 and 1. Every value equal to 255 becomes 1, and everything else becomes 0.
 
 ```python
 def scale_reference_mask(file):
@@ -293,10 +293,10 @@ def scale_reference_mask(file):
     sitk.WriteImage(img, str(pathlib.Path(file).parent / pathlib.Path(file).name))
 ```
 
-If an image does not have a lung region then it is dismissed. About 108 images were skipped in our case leaving about 6380.
-The output of this initial prepping was a `covid_manifest.csv` which contained these images and their mapping to `.niid.gz`.
+If an image does not have a lung region, then it is skipped. About 108 images were skipped in our case, leaving about 6380.
+The output of this initial prep was a `covid_manifest.csv` containing these images and their mapping to `.niid.gz`.
 
-The second half of data preparation involved generating input files from our dataset. The goal is to create `val_input.csv`, `train_inputs.csv` and `test_inputs.csv`. The process and creation of these involves getting the `covid_manifest.csv` and shuffling the pairs. After that it creats the inputs files 5 times changing the order each time hence you have 5 folds of the input files. Upon random selection on the 5 collection, I chose one and these were to be the inputs for training.
+The second half of data preparation involved generating input files from our dataset. The goal is to create `val_input.csv`, `train_inputs.csv`, and `test_inputs.csv`. The process of creating these involves getting the `covid_manifest.csv` and shuffling the pairs. After that it creates the input files 5 times, changing the order each time, hence you have 5 folds of input files. Upon random selection from the 5 collections, I chose one, and these became the inputs for training.
 
 Input files are generated for training, validation, and testing. All images with their matching masks are shuffled, then split:
 
@@ -334,21 +334,21 @@ The images are resized to $256 times 256$ to make the batching better.
 
 The process loops through the epochs. It takes in the images and produces a predicted lung map. Then the reference mask is compared using DiceFocalLoss as a score of how wrong it is. Using backpropagation these internal weights are adjusted to reduce the error.
 
-The output of this training were two models; cxr_weight_loss.pt and cxr_weight_lastepoch.pt. The cxr_weight_loss was the model where the validation generalized the best compared to the last epoch. This is the one that gets overwritten after each run. The cxr_weight_lastepoch model is the one which was produced at the end of the training loop. It is saved once
+The output of this training were two models: cxr_weight_loss.pt and cxr_weight_lastepoch.pt. The cxr_weight_loss was the model whose validation generalized the best, compared to the last epoch. This model gets overwritten after each run. The cxr_weight_lastepoch model is the one produced at the end of the training loop and is saved once.
 
 == Validation
 
-After each epoch, the model is validated by running it with the images in `val_inputs.csv` and comparing the validation loss. If the loss is minimal, that epoch's weights are selected hence building the `cxr_weight_loss` weights. The training involved 100 epochs with 4 batch size and a learning rate of 0.001. The validation set included about (797 images). During training the epoch with the smallest error loss was selected. The best was epoch 86 it had a val loss of 0.1323. 
+After each epoch, the model is validated by running it with the images in `val_inputs.csv` and comparing the validation loss. If the loss is minimal, that epoch's weights are selected hence building the `cxr_weight_loss` weights. The training involved 100 epochs with a batch size of 4 and a learning rate of 0.001. The validation set included about 797 images. During training, the epoch with the smallest error loss was selected. The best was epoch 86, which had a validation loss of 0.1323. 
 
 == Inference
 
-In this stage the model is tested on unseen data. The code involves reading using SimpleITK and converting the RGB image to grayscale as it makes it easier to make binary masks from grayscale images. Resampling happens in here for images so that the image fits the models expected input size after this the actual inference is run in the `_predict_prob_model_input_size`. 
-After predicting, a mask in `.nrrd` (near raw raster data) format is saved and written to the `pred_seg_file` column in the CSV. The outputs were used to during evaluation of the model. 
+In this stage the model is tested on unseen data. The code reads using SimpleITK and converts the RGB image to grayscale, as it makes it easier to produce binary masks from grayscale images. Resampling happens here so that the image fits the model's expected input size. After this, the actual inference is run in `_predict_prob_model_input_size`. 
+After predicting, a mask in `.nrrd` (near raw raster data) format is saved and written to the `pred_seg_file` column in the CSV. The outputs were used during evaluation of the model. 
 == Evaluation
-For evaluation the dataset needed to be refined even more to fit the code. The code expected `.nrrd` as ground truth but our ground truth were in `.niid.gz` hence the masks used for evaluation were converted to `.nrrd`. Therefore in the results folder we have `covid_test` which is the segmentations made inference the model(797 images). This is from the collection `test_inputs.csv`. The `covid_ref_fixed` contains are our converted `.nrrd` ground truth of the `test_inputs.csv` folder.
+For evaluation the dataset needed to be refined even more to fit the code. The code expected `.nrrd` as ground truth but our ground truth were in `.niid.gz` hence the masks used for evaluation were converted to `.nrrd`. Therefore in the results folder we have `covid_test`, which contains the segmentations made during model inference (797 images from `test_inputs.csv`). The `covid_ref_fixed` contains our converted `.nrrd` ground truth from the `test_inputs.csv` folder.
 The evaluation process computes overlap and surface distance measures from the predicted binary masks. The outputs of our evaluation are the `overlap_results.csv` and `surface_distance_results.csv`
 
-These techniques of evaluation were inspired my the SimpleITK team @segmentation-eval. 
+These evaluation techniques were inspired by the SimpleITK team @segmentation-eval. 
 === Surface Distance analysis
 ==== Hausdorff distance
 Hausdorff distance is the maximum distance between any point on the first set and its nearest point on the second set, and vice versa @hausdorff-distance. In our case we will be measuring the worst case boundary error between the predicted and the reference.
@@ -363,9 +363,9 @@ min 	13.000000
 75% 	84.214013 	
 max 	678.488025 	
 ```
-This result shows we have large outlier data in this model. These are cases where the prediction was very off looking at the min and the max of the statistics. The distribution of this dataset is right skewed as the median is less than the mean. Looking at the standard deviation it also means that some boundaries are way off whilst others are more precise.
+This result shows we have large outliers in this model. These are cases where the prediction was very off, looking at the min and max of the statistics. The distribution of this dataset is right-skewed, as the median is less than the mean. Looking at the standard deviation, it also means that some boundaries are way off while others are more precise.
 ==== Mean Surface Distance
-This is also known as the Mean distance to agreement is a metric that measures the average distance between the boundary points of two shapes or volumetric segment @mean-distance. It tells how far the predicted mask is edge is from the reference edge on average.
+This is also known as the Mean distance to agreement. It is a metric that measures the average distance between the boundary points of two shapes or volumetric segments @mean-distance. It tells how far the predicted mask's edge is from the reference edge on average.
 
 ```txt
 mean_surface_distance 	
@@ -377,14 +377,14 @@ min 		2.610469
 75% 		11.719070
 max 	 	95.538869
 ```
-The mean is very low, 10 px is an admirable amount. We do also have outliers which have a surface distance of 95px which is too big of a gap.
+The mean is very low — 10 px is an admirable amount. We also have outliers with a surface distance of 95 px, which is too large a gap.
 
 Other units like median surface, standard deviation surface and max distance surface were calculated but due to their fluctuating and spurious values they were not used. 
 
 === Overlap measures
 ==== Jaccard
 This is a measurement of how similar two sets of items are. This also known as the jaccard index or jaccard similarity .In our case we are using the jaccard similarity to compare how similar our predicted mask matches against the reference mask which is our ground truth. The sets are generated by first converting our masks into binary masks of 1 and 0.
-Then using SimpleITK each pixel is compared.
+Then, using SimpleITK, each pixel is compared.
 Below is the analysis of our jaccard similarity over 797 images of the covid dataset.
 ```txt
 count 	797.000000 
@@ -396,10 +396,10 @@ min 	0.558498
 75% 	0.935847 
 max 	0.970691 
 ```
-This is good training as it shows we have a 90% union in our mean  and the standard deviation being 0.05 which shows our model is consistent. Our median is also higher than mean making the distribution left score. 
+This is good training as it shows we have a 90% union in our mean, and the standard deviation being 0.05 shows our model is consistent. Our median is also higher than the mean, making the distribution left-skewed. 
 ==== Dice
-Similary to jaccard, dice also measures how similar the ground truth is to the predicted segmentation. The formula for dice score is $ "DSC" = frac(2 |P inter R|, |P| + |R|) $. Where *P* means predicted and *R* means referenced. When the value of jaccard increases so does the dice score  
-Below is the analysis of the results 
+Similarly to Jaccard, Dice also measures how similar the ground truth is to the predicted segmentation. The formula for Dice score is $ "DSC" = frac(2 |P inter R|, |P| + |R|) $. Where *P* means predicted and *R* means referenced. When the value of Jaccard increases, so does the Dice score.  
+Below is the analysis of the results: 
 
 ```txt
 count  	797.000000 
@@ -413,7 +413,7 @@ max 	 0.985128
 
 ```
 ==== Volume similarity
-This does not focues on overlap as such but mostly pixel count of the predicted and reference mask. The metric answers whether or not the models predictions are producing large masks or not. In our case it is mostly looking at the foreground and not the background.    
+This does not focus on overlap as such, but mostly on pixel count of the predicted and reference mask. The metric answers whether or not the model's predictions are producing large masks or not. In our case it is mostly looking at the foreground and not the background.    
 ```txt
 count 	797.000000 
 mean 	 	-0.007084 
@@ -424,10 +424,10 @@ min 	 	-0.402028
 75% 	 	0.017255 	
 max 	 	0.508830 	
 ```
-With our mean being `-0.007` it shows that our model is unbiased in size. We do have an outlier hence our max is around 0.5
+With our mean being `-0.007`, it shows that our model is unbiased in size. We do have an outlier, hence our max is around 0.5.
 ==== Confusion matrix
-False negative is used in a confusion matrix where a truth is classified as false. The concept transfers here for lung segmentation. In our case it means that a model will mark pixel as background whilst the pixel is actually foreground(lung). 
-False positive is our case means the model classified an pixel that is foreground as lung.
+False negative is used in a confusion matrix where a true case is classified as false. The concept transfers here for lung segmentation. In our case it means that a model will mark a pixel as background whilst the pixel is actually foreground (lung). 
+False positive in our case means the model classified a pixel that is actually background as lung.
 
 ```txt
 false_negative 	false_positive
@@ -439,19 +439,19 @@ min 		0.007116 	0.001128
 75% 	0.066487 	0.026999
 max 	0.363840 	0.457849
 ```
-This helps us figure out whether or not our model is hallucinating or not. Our mean has a 2:1 ratio on the false positive and false_negative scale. Meaning is twice as likely to hallucinate a false background than a lung.
+This helps us figure out whether or not our model is hallucinating. Our mean has a 2:1 ratio on the false positive and false negative scale, meaning the model is twice as likely to hallucinate a false background than a lung.
 
 
 
 = Lung CXR Evaluation
 After creation of the model from the `covid dataset` an inference was run on another dataset. This was the `TB-positive` dataset from NIH and also Darwin dataset from v7 labs @Danilov2022.
 == TB-Positive review 
-This pipeline used *6623* images from NIH. Filtering out the data based on criteria was not done because most of the factors like country and outlier are not strong factors to that can alter the experiment.
+This pipeline used *6623* images from NIH. Filtering the data based on criteria was not done because most factors like country and outlier flag are not strong enough to alter the experiment.
 === Running inference
-The `--post_process` was set to true meaning that in cases where segmentation created some small extractions which were not part of the main segment they should be smoothed out. Outside this change the inference was run on the similar parameters as done in the covid inference. 
+The `--post_process` was set to true, meaning that in cases where segmentation created some small disconnected segments that were not part of the main region, they should be smoothed out. Outside this change, the inference was run with the same parameters as the COVID inference. 
 === Running evaluation
-Considering we have the masks for our ground truth for TB, running an evaluation meant evaluating the outputs of inference in terms of surface distance which looks at the Hausdorff distance between the predicted mask and the ground truth mask. 
-During evaluation also looks at the overlap between the mask predicted and ground truth mask.
+Considering we have the masks for our ground truth for TB, running an evaluation meant evaluating the outputs of inference in terms of surface distance, which looks at the Hausdorff distance between the predicted mask and the ground truth mask. 
+During evaluation, the process also looks at the overlap between the predicted mask and the ground truth mask.
 
 ==== Outputs
 ===== Surface Distance analysis
@@ -470,7 +470,7 @@ During evaluation also looks at the overlap between the mask predicted and groun
 The results of our inference tell multiple stories about how well segmentation was done on each image. 
 Firstly looking at the `mean_surface_distance`, it shows that our mean is 36 and our max value is 1792. This means that we have outliers that are very large. We can categorize these outliers as *bad*. This is confirmed by the standard deviation being 58. It also shows that the model leans towards the lower values. We also have a mean of *239* in our `hausdorff_distance` which tells a similar story. It shows the model is not performing well as our outlier max is about 2959.55 which is very far from the mean.
 
-The median of mean_surface_distance shows that it is 17.22 which lower and compared to the 75th percentile hence our inference has more *bad* classifications compared to *good* and *excellent*.
+The median of mean_surface_distance shows that it is 17.22, which is lower, and compared to the 75th percentile, our inference has more *bad* classifications compared to *good* and *excellent*.
 
 ===== Overlap surface analysis
 Below is analysis of the overlap between the overlap of the ground truth mask and the predicted mask;
@@ -488,7 +488,7 @@ Below is analysis of the overlap between the overlap of the ground truth mask an
 Here we are mostly looking at how much of the mask of the predicted model matches the mask of the reference. The most important columns in the table
 are the dice coefficient and the confusion matrix values i.e false_positive & false_negative. 
 
-The mean is 0.925 which means that most of the images masks match with reference. The standard deviation being far from the mean shows that we have alot of outliers. 
+The mean is 0.925, which means that most of the image masks match the reference. The standard deviation being far from the mean shows that we have many outliers. 
 == Negative cases evaluation
 ==== Surface distance analysis
 Below is the surface distance analysis for normal cases;
@@ -503,7 +503,7 @@ columns:(auto, auto, auto, auto, auto, auto ) ,
 [75%  ],[  48.259714],           [   5.491318],
 [max  ],[ 231.603109],           [  50.250552],
 )
-Considering that our standard deviation is lower and the mean in both `hausdorff-distance` and `mean_surface_distance` it shows that our model is skewed to the left but we do have outliers.
+Considering that both our standard deviation and mean are lower in `hausdorff_distance` and `mean_surface_distance`, it shows that our model is skewed to the left, but we do have outliers.
 ===== Overlap surface analysis
 Below is analysis of the overlap between the overlap of the ground truth mask and the predicted mask;
 #table(
@@ -517,28 +517,28 @@ Below is analysis of the overlap between the overlap of the ground truth mask an
 [75%  ], [   0.930681], [   0.964096],          [0.027536],       [0.065959],       [0.032782],
 [max  ], [   0.972978], [   0.986304],          [0.642086],       [0.528503],       [0.324164],
 )
-The dice result shows that the mean is 0.9 meaning that we have a high accuracy in terms of our predicted masks against our reference masks. Looking at the 25th, 50th and 75 percentile; this is confirmed.  
+The Dice result shows that the mean is 0.9, meaning that we have high accuracy in terms of our predicted masks against our reference masks. Looking at the 25th, 50th, and 75th percentiles, this is confirmed.  
 
 ==  Categorization metric for segmentation
-Based of the data analysis, grouping the image inference into *excellent*,*good* and *bad* is important but not simple. Only using one metric could tell half of the story hence it is best to choose a collection of sensible roles. 
+Based on the data analysis, grouping the image inference into *excellent*, *good*, and *bad* is important but not simple. Using only one metric could tell half the story, so it is best to choose a collection of sensible rules. 
 
-For categorization we'll use not only dice but hausdorff distance too. The problem of using dice alone is it looks at whole overlap and does not tell about local errors. Hausdorff fills in this gap by showing how much the model is off. For instance if we have two cases where both have a dice score of 0.9 but one has a hausdorff of 40px and another 500px. This means about 500px of this is wrong and can affect classification.
-The third parameter which was was the `mean_surface_distance` the goal of this parameter is to work in collaboaration with the `hausdorff-distance` as `hausdorff-distance` only shows us one part of the review. Hausdorff_distance catches the localization failures whilst `mean_surface_distance` catches overall mismatch.
-Below are the threshold calculations used;
+For categorization we will use not only Dice but also Hausdorff distance. The problem of using Dice alone is that it looks at whole overlap and does not reveal local errors. Hausdorff fills in this gap by showing how far off the model is. For instance, if we have two cases where both have a Dice score of 0.9 but one has a Hausdorff of 40 px and another 500 px, this shows that about 500 px of the second prediction is wrong, which can affect classification.
+The third parameter was the `mean_surface_distance`. The goal of this parameter is to work in collaboration with the `hausdorff_distance`, as `hausdorff_distance` only shows one part of the review. Hausdorff distance catches the localization failures while `mean_surface_distance` catches overall mismatch.
+Below are the threshold calculations used:
 *Excellent*
 $ "Excellent" <=> "Dice" >= 0.93 and "Hausdorff" <= 50 and "MSD" <= 8 $
-The dice being greater than 0.93 came was chosen because the average dice score for normal was 0.94 and even the 25th percentile had 0.93 as the dice score. The hausdorff-distance being set to 50 is good because being 50 is a tolerable amount considering the dice being 0.93. 
+The Dice being greater than 0.93 was chosen because the average Dice score for normal was 0.94 and even the 25th percentile had 0.93 as the Dice score. The Hausdorff distance being set to 50 is good because 50 is a tolerable amount considering the Dice being 0.93. 
 
 *Bad*
 
 $ "Bad" <=> "Dice" < 0.80 or "Hausdorff" > 200 or "MSD" > 25 $
-A bad masking means dice is very low, the overlap does not match as good and the hausdorff-distance is very high and even the mean is abouve 25.
+A bad masking means Dice is very low, the overlap does not match well, and the Hausdorff distance is very high and even the mean is above 25.
 
 *Good*
 
 $ "Good" <=> not("Excellent") and not("Bad") $
 
-All images that are not excellent and bad are flagged as good. That means they have a dice in the range  of 0.93-0.8. They also have a hausdorff-distance of 200-50 and mean_surface_distance of 25-8
+All images that are not excellent or bad are flagged as good. That means they have a Dice in the range of 0.80–0.93, a Hausdorff distance of 50–200, and a mean surface distance of 8–25.
 
 #pagebreak()
 = Classification
@@ -549,10 +549,10 @@ All images that are not excellent and bad are flagged as good. That means they h
 )
 The goal of this is to train a model that classifies a masked chest x-ray image into TB positive or Normal. The pipeline will involve splitting the inputs with equal representation in each class to prevent biases, running epochs whilst using cross-entropy-loss as a validation technique to update the weights and finally running inference and evaluation. 
 === Data
-For preparation of this pipeline the images were converted to pngs. Considering that we needed reprehensible representation of excellent,good, and bad only a total of 6000 images were used. 
+For preparation of this pipeline the images were converted to PNGs. Considering that we needed representative representation of excellent, good, and bad, only a total of 6000 images were used. 
 === Data Preparation
 ==== Splitting
-After this process, we produce the `val_inputs.csv`, `test_input.csv`, and `train_inputs.csv`. These are produced after reshuffling the `all_inputs.csv`. They each have 4 columns. `dice-score` to keep the dice coefficient, `hausdorff-distance` to keep the hausdorff_distance, `has-tb` a boolean on whether it is a tb image, `pred-mask` for the predicted mask by our lung_cxr_segmentation pipeline and `image-path`. augmentation was done on the "bad" masked images as they had a lower representation overall.
+After this process, we produce the `val_inputs.csv`, `test_input.csv`, and `train_inputs.csv`. These are produced after reshuffling the `all_inputs.csv`. They each have 4 columns: `dice_score` for the Dice coefficient, `hausdorff_distance` for the Hausdorff distance, `has_tb` for whether it is a TB image, `pred_mask` for the predicted mask, and `image_path`. Augmentation was done on the "bad" masked images as they had lower representation overall.
 Below is a summary of the split ensuring representation
 
 ```txt
@@ -580,7 +580,7 @@ has_tb
 All      213        402   290  905
 ```
 
-As this split shows, there some cases where there more images of one class compared to the other. This was left as is in terms of the classes as it showed the actual representation of our dataset and extra augmentation would have caused overfitting.  
+As this split shows, there are some cases where there are more images of one class compared to the other. This was left as is in terms of the classes, as it showed the actual representation of our dataset and extra augmentation would have caused overfitting.  
 
 The most important step is masking: we take the images and apply the segmentation mask so that the model only sees the lungs during training.
 ===== Masking images
@@ -615,9 +615,9 @@ This "blacks out" the background of the image and only keeps the lungs. The resu
 
 === Training
 
-In this stage we build a binary classifier for tuberculosis (TB vs. normal). The model used is ResNet18 @resnet18 and the goal is to output two classes: TB-positive or normal. In the training loop, we get the batch, learn, and adjust the weights. When the validation error is at its lowest, the weights are saved.
+In this stage, we build a binary classifier for tuberculosis (TB vs. normal). The model used is ResNet18 @resnet18 and the goal is to output two classes: TB-positive or normal. In the training loop, we get the batch, learn, and adjust the weights. When the validation error is at its lowest, the weights are saved.
 
-In the process of building the model, we load ResNet18 with ImageNet pretrained weights. It runs for 100 epochs. The output was the `train_classifier.pt` and it was found at iteration 42 with a validation loss of 0.0006.
+In the process of building the model, we load ResNet18 with ImageNet pretrained weights. It runs for 56 epochs. The output was the `train_classifier.pt` and it was found at iteration two with a validation loss of 0.9989.
 
 For training we use cross-entropy loss, comparing logits and targets. The validation loss is calculated using averaged cross-entropy while accuracy is simply measured using the predicted labels against the true labels. Validation loss determines whether or not to save the weights.
 
@@ -626,7 +626,7 @@ For training we use cross-entropy loss, comparing logits and targets. The valida
 Once the model is built we run and test it on `test_input.csv`. When running the `tb_classifier.pt` with confidence level 1 being TB-positive and 0 being Normal. Upon running the inference, a `prediction.csv`  was produced with `tb_probability` being the most important column. It showed cases where the model is overconfident and cases where it was simply precise. 
 
 === Evaluation
-We first need to review our accuracy,Precision,Recall and F1 score. After running the inference below are the results
+We first need to review our accuracy, precision, recall, and F1 score. After running the inference, below are the results:
 
 $ "Accuracy" = ("TP" + "TN") / ("TP" + "TN" + "FP" + "FN") = (444 + 452) / 905 = 896 / 905 = 0.9901 $
 
@@ -653,17 +653,19 @@ Below is the confusion matrix of the model
   [TB],[9],[444]
 )
 
-Review of each category
-#table(
-  columns: (auto, auto, auto, ),
+Review of each category/quality
+#figure(
+  image("results/per_quality_breakdown.png"),
+)
 
-[Category ],[Correct],[Wrong],
-            [394] , [8],
-[0],
-[1],
-[excellent],[290], 
-[good    ], [212] ,
-[bad     ], 
+#table(
+  columns: (auto, auto, auto),
+  [*Category*], [*Correct*], [*Wrong*],
+  [Normal], [452], [0],
+  [TB], [444], [9],
+  [Excellent], [394], [8],
+  [Good], [290], [0],
+  [Bad], [212], [1],
 )
 = Grad-CAM
 
@@ -686,30 +688,58 @@ We ran `predict_gradcam.py` on 100 images — the same ones used in the earlier 
 
 In `predict_gradcam.py`, the image is loaded and then run with the `tb_classifier.pt` weights, producing:
 
-- Probability
-- Predicted class (Normal or Tuberculosis)
-- Confidence (between 0 and 1)
-
 The `with torch.no_grad()` context manager prevents memory from being saved. After the forward pass, a backward run happens where the last layer is reviewed. The script calculates the derivative gradient and tweaks it to see how much the network's output changes.
 
 The Grad-CAM produces an attention map that is upscaled to $512 times 512$. The attention map is then passed through a color map — higher values turn bright red (high activation) and lower values turn blue (low activation). The overlay is then constructed and merged with the input image.
 
-== Inference — Excellent Segmentation
-== Inference — Good Segmentation
-== Inference — Bad Segmentation
-= Comparison
+Upon review of the collection of model on a collection of image, the heat map focused more on the left lobe compared to the right lung.  
+Below are comparison of four images of excellent,good and bad
+#grid(
+  columns: (auto,auto),
+  gutter: 2em,
+figure(
+    image("images/gradcam-badseg-tb-positive.png",width: 78%),
+    caption: [Grad-CAM for *bad* segmentation *TB* positive]
+  ),
 
-#table(
-  columns: (auto, auto, auto),
-  [*Metric*], [*Without Segmentation*], [*With Segmentation*],
-  [Confidence range], [0.583 – 1.0], [0.9 – 1.0],
-  [Non-100% confident (per 100)], [8], [3],
-  [Grad-CAM focus], [Chest area (diffuse)], [Lung region (focused)],
+figure(
+    image("images/gradcam-excellent-segmentation-tbpositive.png",width: 78%),
+    caption: [Grad-CAM for *excellent* segmentation *TB* positive]
+  ),
+
+figure(
+    image("images/gradcam-normal-badseg.png",width: 78%),
+    caption: [Grad-CAM for *bad* segmentation - *Normal*]
+  ),
+
+figure(
+    image("images/grad-cam-normal-excellent.png",width: 78%),
+    caption: [Grad-CAM for *excellent* segmentation - *Normal*]
+  ),
+  figure(
+    image(
+      "images/gradcam-normal-goodseg.png",
+      width: 78%
+    ),
+
+    caption: [Grad-CAM for *good* segmentation - *Normal*]
+  ),
+
+  figure(
+    image(
+      "images/gradcam-goodseg-tb-postive.png",
+      width: 78%
+    ),
+
+    caption: [Grad-CAM for *good* segmentation - *TB*]
+  )
 )
 
 == Conclusion
 
-Segmented images showed more focused Grad-CAM attention on the lung region compared to non-segmented images, and the model achieved higher confidence scores. Segmentation helps the classifier focus on the relevant anatomy, leading to more confident predictions.
+Looking at the gradcam heatmap distribution all images have the heat map strong at the left lobe which shows how biased our model is to the left lobe. The amount of heatmap spread was independent to whether it is positive or negative. The Intensity was affected more by the quality of the segmentation.
 
-// Link your file (e.g., works.bib or works.yml)
+This shows that good segmentation affects how many neural network get activated on our model and how effectively they are used.
+
+#pagebreak()
 #bibliography("ref.bib")
